@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum UploadStatus {
+  INITIATED
+  UPLOADED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  uploads Upload[]
+}
+
+model Upload {
+  id               String       @id @default(uuid())
+  userId           String?
+  user             User?        @relation(fields: [userId], references: [id])
+  status           UploadStatus @default(INITIATED)
+  originalFilename String
+  contentType      String
+  sourceUri        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  jobs ProcessingJob[]
+
+  @@index([userId])
+}
+
+model ProcessingJob {
+  id           String    @id @default(uuid())
+  uploadId     String
+  upload       Upload    @relation(fields: [uploadId], references: [id])
+  status       JobStatus @default(QUEUED)
+  inputUri     String?
+  outputUri    String?
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([uploadId])
+  @@index([status])
+}
