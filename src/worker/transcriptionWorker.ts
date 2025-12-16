@@ -5,7 +5,7 @@ import { DeepgramService } from '../services/deepgram';
 import { AssemblyAIService } from '../services/assemblyai';
 import { prisma } from '../services/database';
 import { JobData } from '../types';
-import { createJobLogger } from '../utils/logger';
+import { logger, createJobLogger } from '../utils/logger';
 
 export class TranscriptionWorker {
   private worker: Worker;

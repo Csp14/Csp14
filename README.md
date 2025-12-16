@@ -1,15 +1,18 @@
 # Transcription Pipeline
 
-A comprehensive video upload to transcription pipeline that integrates with Mux for video storage, and both Deepgram and AssemblyAI for speech-to-text transcription.
+A comprehensive video upload to transcription pipeline that integrates with Mux for video storage, Deepgram and AssemblyAI for speech-to-text transcription, and ElevenLabs for text-to-speech voiceover generation.
 
 ## Features
 
 - **Video Upload**: Accept video files via REST API
 - **Mux Integration**: Upload videos to Mux for streaming and storage
 - **Dual Transcription**: Support for both Deepgram and AssemblyAI providers
-- **Job Queue**: BullMQ-based background job processing
+- **Text-to-Speech**: Automatic voiceover generation with ElevenLabs
+- **Job Queue**: BullMQ-based background job processing with separate TTS pipeline
 - **Database Storage**: PostgreSQL with Prisma ORM
 - **Webhook Support**: Handle callbacks from transcription providers
+- **Long Text Handling**: Automatic chunking for large transcriptions
+- **Audio Storage**: Local file storage with HTTP serving
 - **Structured Logging**: Comprehensive logging with Pino
 - **Error Handling**: Retry logic and graceful error handling
 - **API Documentation**: RESTful API with status endpoints
@@ -18,22 +21,27 @@ A comprehensive video upload to transcription pipeline that integrates with Mux 
 ## Architecture
 
 ```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   Client    │───▶│    API      │───▶│   Worker    │
-└─────────────┘    └─────────────┘    └─────────────┘
-                         │                     │
-                         ▼                     ▼
-                   ┌─────────────┐    ┌─────────────┐
-                   │ PostgreSQL  │    │    Redis    │
-                   └─────────────┘    └─────────────┘
-                                │
-                                ▼
-                   ┌─────────────────────────┐
-                   │  External Services      │
-                   │  • Mux (Video Storage)  │
-                   │  • Deepgram (STT)       │
-                   │  • AssemblyAI (STT)     │
-                   └─────────────────────────┘
+┌─────────────┐    ┌─────────────┐    ┌──────────────────────┐
+│   Client    │───▶│    API      │───▶│  Workers             │
+└─────────────┘    └─────────────┘    │  • Transcription     │
+                         │             │  • TTS               │
+                         ▼             └──────────────────────┘
+                   ┌─────────────┐              │
+                   │ PostgreSQL  │◀─────────────┘
+                   └─────────────┘              │
+                         │                      ▼
+                         ▼                ┌─────────────┐
+                   ┌─────────────┐       │    Redis    │
+                   │Audio Storage│       └─────────────┘
+                   │  (MP3/WAV)  │             │
+                   └─────────────┘             ▼
+                                    ┌─────────────────────────┐
+                                    │  External Services      │
+                                    │  • Mux (Video Storage)  │
+                                    │  • Deepgram (STT)       │
+                                    │  • AssemblyAI (STT)     │
+                                    │  • ElevenLabs (TTS)     │
+                                    └─────────────────────────┘
 ```
 
 ## Prerequisites
@@ -44,6 +52,7 @@ A comprehensive video upload to transcription pipeline that integrates with Mux 
 - Mux account and API credentials
 - Deepgram account and API key
 - AssemblyAI account and API key
+- ElevenLabs account and API key
 
 ## Installation
 
@@ -250,6 +259,64 @@ The API implements rate limiting:
 
 - Maximum file size: 100MB
 - Supported formats: MP4, AVI, MOV, WMV, FLV, WebM, MP3, WAV, M4A, AAC
+
+## Text-to-Speech (TTS) Feature
+
+The application includes automatic text-to-speech voiceover generation using ElevenLabs:
+
+### Workflow
+1. When a transcription completes, a TTS job is automatically enqueued
+2. The TTS worker processes the caption text
+3. Long texts are automatically chunked at sentence boundaries
+4. Audio files are generated and stored locally
+5. Audio assets are served via `/audio/{filename}` endpoint
+
+### Configuration
+```bash
+ELEVENLABS_API_KEY="your_api_key"
+ELEVENLABS_VOICE_ID="Rachel"  # Optional
+ELEVENLABS_MODEL_ID="eleven_multilingual_v2"
+ELEVENLABS_VOICE_STABILITY="0.5"
+ELEVENLABS_VOICE_SIMILARITY_BOOST="0.75"
+STORAGE_PATH="./uploads/audio"
+```
+
+### Accessing Generated Audio
+```http
+GET /audio/tts_job-123_1234567890.mp3
+```
+
+### Retrieving Audio Assets
+```http
+GET /api/jobs/{jobId}
+```
+
+Response includes audio asset information:
+```json
+{
+  "audioAssets": [
+    {
+      "id": "audio-123",
+      "status": "COMPLETED",
+      "audioUrl": "/audio/tts_job-123_1234567890.mp3",
+      "fileSize": 2048,
+      "duration": 10.5,
+      "format": "mp3",
+      "chunkIndex": 0,
+      "totalChunks": 1
+    }
+  ]
+}
+```
+
+### Features
+- Automatic chunking for texts exceeding 5000 characters
+- Configurable voice parameters (stability, similarity boost)
+- Multiple audio files for long transcriptions
+- Error handling with retry logic
+- Metadata tracking (duration, file size, voice settings)
+
+For detailed documentation, see [docs/TTS_FEATURE.md](docs/TTS_FEATURE.md).
 
 ## Troubleshooting
 

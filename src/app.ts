@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pinoHttp from 'pino-http';
+import path from 'path';
 import config from './config';
 import { logger } from './utils/logger';
 import uploadRoutes from './routes/uploadRoutes';
@@ -71,6 +72,11 @@ export class App {
     // Body parsing
     this.express.use(express.json({ limit: '10mb' }));
     this.express.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+    // Serve static audio files
+    const audioPath = path.resolve(config.STORAGE_PATH);
+    this.express.use('/audio', express.static(audioPath));
+    logger.info('Serving static audio files from', { audioPath });
   }
 
   private setupRoutes() {

@@ -1,27 +1,33 @@
 import TranscriptionWorker from './worker/transcriptionWorker';
+import TTSWorker from './worker/ttsWorker';
 import { logger } from './utils/logger';
 
-let worker: TranscriptionWorker;
+let transcriptionWorker: TranscriptionWorker;
+let ttsWorker: TTSWorker;
 
-// Start the worker
+// Start the workers
 const startWorker = async () => {
   try {
-    logger.info('Starting transcription worker...');
+    logger.info('Starting transcription and TTS workers...');
     
-    worker = new TranscriptionWorker();
+    transcriptionWorker = new TranscriptionWorker();
+    ttsWorker = new TTSWorker();
     
-    logger.info('Transcription worker started successfully');
+    logger.info('Workers started successfully');
     
     // Handle graceful shutdown
     const gracefulShutdown = async (signal: string) => {
-      logger.info(`Received ${signal}, shutting down worker...`);
+      logger.info(`Received ${signal}, shutting down workers...`);
       
       try {
-        await worker.shutdown();
-        logger.info('Worker shutdown complete');
+        await Promise.all([
+          transcriptionWorker.shutdown(),
+          ttsWorker.shutdown(),
+        ]);
+        logger.info('Workers shutdown complete');
         process.exit(0);
       } catch (error) {
-        logger.error('Error during worker shutdown', { error });
+        logger.error('Error during workers shutdown', { error });
         process.exit(1);
       }
     };
@@ -48,4 +54,4 @@ const startWorker = async () => {
 
 startWorker();
 
-export default worker;
+export { transcriptionWorker, ttsWorker };

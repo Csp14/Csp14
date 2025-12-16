@@ -24,6 +24,16 @@ const configSchema = z.object({
   // AssemblyAI API
   ASSEMBLYAI_API_KEY: z.string().min(1, 'ASSEMBLYAI_API_KEY is required'),
   
+  // ElevenLabs API
+  ELEVENLABS_API_KEY: z.string().min(1, 'ELEVENLABS_API_KEY is required'),
+  ELEVENLABS_VOICE_ID: z.string().optional(),
+  ELEVENLABS_MODEL_ID: z.string().default('eleven_multilingual_v2'),
+  ELEVENLABS_VOICE_STABILITY: z.string().transform(Number).default('0.5'),
+  ELEVENLABS_VOICE_SIMILARITY_BOOST: z.string().transform(Number).default('0.75'),
+  
+  // Storage
+  STORAGE_PATH: z.string().default('./uploads/audio'),
+  
   // Webhook secrets
   MUX_WEBHOOK_SECRET: z.string().optional(),
   DEEPGRAM_WEBHOOK_SECRET: z.string().optional(),

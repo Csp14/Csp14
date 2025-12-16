@@ -3,6 +3,7 @@ import { prisma } from '../services/database';
 import { MuxService } from '../services/mux';
 import { DeepgramService } from '../services/deepgram';
 import { AssemblyAIService } from '../services/assemblyai';
+import { QueueService } from '../services/queue';
 import { APIResponse } from '../types';
 import { logger, createWebhookLogger } from '../utils/logger';
 
@@ -128,6 +129,26 @@ export const handleDeepgramWebhook = async (req: Request, res: Response) => {
           transcriptionId, 
           jobId: transcription.jobId 
         });
+
+        // Trigger TTS job if caption text is available
+        if (result.captionText) {
+          try {
+            await QueueService.addTTSJob({
+              transcriptionId,
+              jobId: transcription.jobId,
+              text: result.captionText,
+            });
+            logger.info('TTS job enqueued for transcription', { 
+              transcriptionId, 
+              jobId: transcription.jobId 
+            });
+          } catch (error) {
+            logger.error('Failed to enqueue TTS job', { 
+              transcriptionId, 
+              error 
+            });
+          }
+        }
       } else {
         // Update status
         await prisma.transcription.update({
@@ -213,6 +234,26 @@ export const handleAssemblyAIWebhook = async (req: Request, res: Response) => {
           transcriptionId, 
           jobId: transcription.jobId 
         });
+
+        // Trigger TTS job if caption text is available
+        if (result.captionText) {
+          try {
+            await QueueService.addTTSJob({
+              transcriptionId,
+              jobId: transcription.jobId,
+              text: result.captionText,
+            });
+            logger.info('TTS job enqueued for transcription', { 
+              transcriptionId, 
+              jobId: transcription.jobId 
+            });
+          } catch (error) {
+            logger.error('Failed to enqueue TTS job', { 
+              transcriptionId, 
+              error 
+            });
+          }
+        }
       } else {
         // Update status
         await prisma.transcription.update({
