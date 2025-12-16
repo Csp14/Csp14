@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  PENDING
+  UPLOADING
+  UPLOADED
+  PROCESSING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+enum TranscriptionProvider {
+  DEEPGRAM
+  ASSEMBLYAI
+}
+
+model Job {
+  id              String      @id @default(cuid())
+  filename        String
+  originalPath    String
+  fileSize        Int
+  mimeType        String
+  status          JobStatus   @default(PENDING)
+  errorMessage    String?
+  muxAssetId      String?
+  muxPlaybackId   String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  completedAt     DateTime?
+  
+  // Relations
+  mediaAsset      MediaAsset?
+  transcriptions  Transcription[]
+  
+  @@map("jobs")
+}
+
+model MediaAsset {
+  id              String   @id @default(cuid())
+  jobId           String   @unique
+  muxAssetId      String   @unique
+  muxPlaybackId   String?
+  duration        Float?
+  width           Int?
+  height          Int?
+  aspectRatio     String?
+  frameRate       Float?
+  status          String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  job             Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  @@map("media_assets")
+}
+
+model Transcription {
+  id              String                  @id @default(cuid())
+  jobId           String
+  provider        TranscriptionProvider
+  status          String                  @default("pending")
+  captionText     String?
+  confidence      Float?
+  language        String?
+  duration        Float?
+  wordsCount      Int?
+  cost            Float?
+  processingTime  Int?
+  webhookData     Json?
+  errorMessage    String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  
+  // Relations
+  job             Job                     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  captionSegments CaptionSegment[]
+  
+  @@map("transcriptions")
+}
+
+model CaptionSegment {
+  id              String        @id @default(cuid())
+  transcriptionId String
+  startTime       Float
+  endTime         Float
+  text            String
+  confidence      Float?
+  speaker         String?
+  words           Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  transcription   Transcription @relation(fields: [transcriptionId], references: [id], onDelete: Cascade)
+  
+  @@map("caption_segments")
+}
+
+model ProcessingLog {
+  id        String   @id @default(cuid())
+  jobId     String?
+  level     String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  
+  @@map("processing_logs")
+}
